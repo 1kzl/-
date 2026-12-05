@@ -190,8 +190,11 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 /* ====== Twitch API (صور + متابعين) ====== */
 const H=()=>({'Client-Id':CFG.clientId,Authorization:'Bearer '+CFG.token});
 const AV={};let BID=null;
-function avatar(login){if(!CFG.token||!CFG.clientId)return Promise.resolve(null);
- return AV[login]||(AV[login]=fetch('https://api.twitch.tv/helix/users?login='+encodeURIComponent(login),{headers:H()}).then(r=>r.json()).then(j=>{const u=j.data&&j.data[0];if(u&&login===CFG.channel)BID=u.id;return u?u.profile_image_url:null}).catch(()=>null))}
+const dec=l=>fetch('https://decapi.me/twitch/avatar/'+encodeURIComponent(l)).then(r=>r.text()).then(t=>/^https?:/.test(t.trim())?t.trim():null).catch(()=>null);
+function avatar(login){login=String(login||'').toLowerCase();if(!login)return Promise.resolve(null);
+ if(AV[login])return AV[login];
+ if(!CFG.token||!CFG.clientId)return AV[login]=dec(login);
+ return AV[login]=fetch('https://api.twitch.tv/helix/users?login='+encodeURIComponent(login),{headers:H()}).then(r=>r.json()).then(j=>{const u=j.data&&j.data[0];if(u&&login===CFG.channel)BID=u.id;return u?u.profile_image_url:null}).catch(()=>null).then(u=>u||dec(login))}
 async function followers(){if(!CFG.token||!CFG.clientId)return;await avatar(CFG.channel);if(!BID)return;
  try{const j=await(await fetch('https://api.twitch.tv/helix/channels/followers?broadcaster_id='+BID+'&first=5',{headers:H()})).json();
  if(j.data){L.f=j.data.map(x=>x.user_name);try{localStorage.setItem('mila_f',JSON.stringify(L.f))}catch(e){}drawList('f')}}catch(e){}}
